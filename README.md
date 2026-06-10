@@ -1,28 +1,32 @@
-# CI/CD Pipeline for Backend Microservice
+# CI/CD Pipeline — User Profile Microservice
 
-A User Profile REST API built with **FastAPI + Python**, with a fully automated **GitHub Actions CI/CD pipeline** that lints, tests, containerizes, and deploys on every push to `main`.
+This is a simple User Profile REST API built with FastAPI. The main focus here is the GitHub Actions pipeline. it automatically runs lint checks, tests, builds a Docker image, pushes it to Docker Hub, and simulates a staging deployment on every push to `main`.
+
+I built this to get hands-on with CI/CD automation since most backend roles expect you to know how pipelines work, not just write the application code.
 
 ---
 
-## Pipeline Overview
+## What the pipeline does
+
+Every time you push to `main`, GitHub Actions runs these 5 jobs in order:
 
 ```
 Push to main
      │
-     ├── 1. Lint          → flake8 code style check
-     ├── 2. Security Scan → pip-audit vulnerability scan
-     ├── 3. Tests         → pytest (12 tests)
-     ├── 4. Docker Build  → build + push to Docker Hub
-     └── 5. Deploy        → simulated staging deployment
+     ├── 1. Lint          → flake8 checks code style
+     ├── 2. Security Scan → pip-audit scans dependencies for CVEs
+     ├── 3. Tests         → pytest runs 12 tests
+     ├── 4. Docker Build  → builds image and pushes to Docker Hub
+     └── 5. Deploy        → simulates staging deployment
 ```
 
-Every step must pass before the next one runs. If tests fail, Docker never builds.
+If tests fail, Docker never builds. That's the whole point — bad code doesn't make it further down the pipeline.
 
 ---
 
-## API Endpoints
+## API endpoints
 
-| Method | Endpoint | Description |
+| Method | Endpoint | What it does |
 |---|---|---|
 | GET | `/` | Health check |
 | POST | `/users` | Create a user |
@@ -33,132 +37,86 @@ Every step must pass before the next one runs. If tests fail, Docker never build
 
 ---
 
-## Project Structure
+## Project structure
 
 ```
 cicd-microservice/
-├── .github/
-│   └── workflows/
-│       └── main.yml        ← CI/CD pipeline definition
-├── app/
-│   └── main.py             ← FastAPI application
-├── tests/
-│   └── test_main.py        ← 12 pytest tests
+├── .github/workflows/main.yml   ← the pipeline
+├── app/main.py                  ← FastAPI app
+├── tests/test_main.py           ← 12 tests
 ├── Dockerfile
 ├── requirements.txt
-├── .flake8                 ← Linting config
-└── README.md
+└── .flake8
 ```
 
 ---
 
-## How to Set Up the CI/CD Pipeline
-
-### Step 1 — Fork or clone this repo
+## How to run this locally
 
 ```bash
-git clone https://github.com/Ashok-1107/cicd-microservice.git
-cd cicd-microservice
-```
-
-### Step 2 — Add Docker Hub secrets to GitHub
-
-The pipeline needs your Docker Hub credentials to push the image.
-
-1. Go to your GitHub repo → **Settings** → **Secrets and variables** → **Actions**
-2. Click **"New repository secret"** and add:
-
-| Secret Name | Value |
-|---|---|
-| `DOCKER_USERNAME` | `ashoksravan1107` |
-| `DOCKER_PASSWORD` | Your Docker Hub password or access token |
-
-> **Tip:** Use a Docker Hub Access Token instead of your password.
-> Docker Hub → Account Settings → Security → New Access Token
-
-### Step 3 — Trigger the pipeline
-
-Push any change to `main`:
-
-```bash
-git add .
-git commit -m "Trigger CI/CD pipeline"
-git push origin main
-```
-
-### Step 4 — Watch it run
-
-Go to your GitHub repo → **Actions** tab → click the latest workflow run.
-
-You will see 5 jobs: Lint → Security → Test → Docker → Deploy — all green ✅
-
----
-
-## Running Locally
-
-```bash
-# Install dependencies
 pip install -r requirements.txt
 
-# Run the API
+# start the server
 uvicorn app.main:app --reload
 
-# Run tests
+# run tests
 pytest tests/ -v
 
-# Run linter
+# check linting
 flake8 app/ tests/
 ```
 
-API available at: **http://localhost:8000**  
-Swagger UI at: **http://localhost:8000/docs**
+API runs at `http://localhost:8000` — Swagger UI at `http://localhost:8000/docs`
 
 ---
 
-## Running with Docker
+## How to run with Docker
 
 ```bash
-# Build
 docker build -t cicd-microservice .
-
-# Run
 docker run -p 8000:8000 cicd-microservice
 ```
 
 ---
 
-## CI/CD Pipeline Details
+## Setting up the pipeline on your own fork
 
-### Job 1 — Lint (flake8)
-Checks code style and formatting. Fails the pipeline if code quality issues are found.
+The pipeline pushes to Docker Hub, so it needs two GitHub secrets:
 
-### Job 2 — Security Scan (pip-audit)
-Scans all dependencies in `requirements.txt` for known CVEs and vulnerabilities.
+1. Go to repo → **Settings** → **Secrets and variables** → **Actions**
+2. Add these:
 
-### Job 3 — Tests (pytest)
-Runs 12 integration tests covering all endpoints. Pipeline stops here if any test fails.
+| Secret | Value |
+|---|---|
+| `DOCKER_USERNAME` | your Docker Hub username |
+| `DOCKER_PASSWORD` | Docker Hub access token (not your password) |
 
-### Job 4 — Docker Build & Push
-Builds the Docker image and pushes two tags to Docker Hub:
-- `ashoksravan1107/cicd-microservice:latest`
-- `ashoksravan1107/cicd-microservice:<git-sha>`
+To get an access token: Docker Hub → Account Settings → Security → New Access Token
 
-The SHA tag means every commit produces a unique, traceable image.
-
-### Job 5 — Staging Deployment
-Simulates a deployment to a staging environment with health checks.
-In a real setup, this step would SSH into a server or run `kubectl apply`.
+Once secrets are added, push anything to `main` and check the **Actions tab** — all 5 jobs should go green.
 
 ---
 
-## Docker Hub Image
+## Pipeline job notes
 
-```
+**Lint** — flake8 with max line length 100. Keeps the code readable.
+
+**Security scan** — pip-audit checks every dependency in requirements.txt against known CVE databases. Good habit to have in any real project.
+
+**Tests** — 12 pytest tests covering all endpoints including edge cases like 404s and invalid input.
+
+**Docker** — builds and pushes two tags: `latest` and the git SHA. The SHA tag is useful because you can always trace exactly which commit produced which image.
+
+**Deploy** — simulated for now. In a real setup this would be `kubectl apply` or an SSH deploy to a staging server.
+
+---
+
+## Docker Hub
+
+```bash
 docker pull ashoksravan1107/cicd-microservice:latest
 ```
 
 ---
 
-*Built by Ashok Sravan Gajjala*  
-*Stack: Python 3.11 / FastAPI / Docker / GitHub Actions*  
-*Date: June 2026*
+*Ashok Sravan Gajjala — June 2026*
